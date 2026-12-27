@@ -1,0 +1,16 @@
+{
+  "projects": {
+    "default": "swiftstream-portal",
+    "prod": "swiftstream-portal"
+  },
+  "targets": {
+    "swiftstream-portal": {
+      "hosting": {
+        "routerdesk": [
+          "swiftstream-portal-routerdesk"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

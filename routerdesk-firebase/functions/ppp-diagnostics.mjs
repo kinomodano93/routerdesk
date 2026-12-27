@@ -1,0 +1,17 @@
+// Bounded owner-scoped subscriber discovery. Retains disconnected names from recent
+// hourly records/events; does not contact routers or return credentials.
+export async function knownPppSubscribers({deviceRef,state,now=Date.now()}){
+ const [hours,changes]=await Promise.all([
+  deviceRef.collection('rdHourly').where('time','>=',now-86400000).orderBy('time','desc').limit(24).get(),
+  deviceRef.collection('rdEvents').where('time','>=',now-7*86400000).orderBy('time','desc').limit(100).get()
+ ]);
+ const users=new Map();
+ const add=(username,callerId,active,time)=>{if(typeof username!=='string'||!username)return;callerId=typeof callerId==='string'?callerId:'';const key=JSON.stringify([username,callerId]),old=users.get(key);if(!old&&users.size>=1000)return;users.set(key,{username,callerId,active:!!active||!!old?.active,lastObserved:Math.max(time||0,old?.lastObserved||0)||null})};
+ for(const s of state.sessions||[])add(s.name,s.callerId,true,state.lastPppAt);
+ for(const doc of hours.docs)for(const p of doc.data().ppp||[])add(p.username,p.callerId,false,doc.data().time);
+ for(const doc of changes.docs)for(const e of doc.data().events||[])add(e.username,e.callerId,false,e.time);
+ return{users:[...users.values()].sort((a,b)=>Number(b.active)-Number(a.active)||a.username.localeCompare(b.username)||a.callerId.localeCompare(b.callerId)),lastObserved:state.lastPppAt||null,stale:!state.lastPppAt||now-state.lastPppAt>180000,error:state.pppoeError||state.error||null,truncated:!!state.pppTruncated||users.size>=1000,source:'Latest collected sessions, last 24 hourly records, and up to 100 change batches from the last 7 days.'};
+}
+export function uptimeSeconds(value){const text=String(value||'');if(!text)return null;let total=0,matched=false;const unit={w:604800,d:86400,h:3600,m:60,s:1};for(const m of text.matchAll(/(\d+)(w|d|h|m|s)/g)){total+=Number(m[1])*unit[m[2]];matched=true}const clock=/(\d{1,2}):(\d{2}):(\d{2})$/.exec(text);if(clock){total+=Number(clock[1])*3600+Number(clock[2])*60+Number(clock[3]);matched=true}return matched?total:null}
+export function summarizeDisconnects(events,{start,end}={}){const rows=[...new Map(events.filter(e=>Number.isFinite(e.time)&&e.time>=start&&e.time<=end).map(e=>[[e.type,e.time,e.username,e.callerId,e.sessionId].join('|'),e])).values()].sort((a,b)=>a.time-b.time),pending=new Map(),lengths=[];let disconnects=0,reconnects=0,rapidReconnects=0,lastDisconnectAt=null,lastReconnectAt=null;for(const e of rows){const key=JSON.stringify([e.username,e.callerId||'']);if(e.type==='disconnected'){disconnects++;lastDisconnectAt=e.time;pending.set(key,e.time);if(Number.isFinite(e.lastKnownSessionSeconds))lengths.push(e.lastKnownSessionSeconds)}else if(e.type==='connected'&&pending.has(key)){const delay=e.time-pending.get(key);if(delay>=0){reconnects++;lastReconnectAt=e.time;if(delay<=600000)rapidReconnects++}pending.delete(key)}}return{disconnects,reconnects,rapidReconnects,lastDisconnectAt,lastReconnectAt,averageLastKnownSessionSeconds:lengths.length?Math.round(lengths.reduce((a,b)=>a+b,0)/lengths.length):null,disconnectsPerHour:end>start?disconnects/((end-start)/3600000):null,repeated:disconnects>=3}}
+export function matchingSubscriberLogs(entries,username){const escaped=username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),pattern=new RegExp('(^|[^a-zA-Z0-9_.@-])'+escaped+'(?=$|[^a-zA-Z0-9_.@-])');return(entries||[]).filter(e=>/ppp|radius/i.test(e.topics||'')&&pattern.test(e.message||'')).slice(0,20).map(e=>({time:String(e.time||''),topics:String(e.topics||''),message:String(e.message||'')}))}

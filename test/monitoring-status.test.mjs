@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {collectorHealth,monitoringStatus} from '../functions/monitoring-status.mjs';import {memoryFirestore} from './memory-firestore.mjs';
+test('collector distinguishes disabled, waiting, stalled, failed, running and healthy',()=>{
+ const now=1000000,c={monitorEnabled:true};assert.equal(collectorHealth({},null,now).state,'disabled');assert.equal(collectorHealth(c,null,now).state,'waiting');assert.equal(collectorHealth(c,{status:'ok',completedAt:1},now).state,'stale');assert.equal(collectorHealth(c,{status:'error',completedAt:now,error:'failed'},now).state,'error');assert.equal(collectorHealth(c,{status:'running',startedAt:now,completedAt:1},now).state,'running');assert.equal(collectorHealth(c,{status:'ok',completedAt:now},now).state,'healthy');
+});
+test('coverage counts unique successful completed minutes, scopes owner and excludes credentials',async()=>{
+ const {db}=memoryFirestore(),root=db.collection('routerdeskUsers').doc('owner'),now=100*60000+30000;await root.collection('settings').doc('automation').set({config:{monitorEnabled:true,historyDays:7},secrets:'private',heartbeat:{status:'ok',startedAt:now-10000,completedAt:now-5000}});
+ const d=root.collection('devices').doc('one');await d.set({name:'Router',credential:'secret-router'});await root.collection('monitorStates').doc('one').set({sampledAt:now-5000,lastSuccessAt:now-65000,failures:1,error:'Router timeout',counters:[{private:'unused'}]});
+ for(const [id,time,online] of [['a',now-90000,true],['duplicate',now-85000,true],['failed',now-150000,false],['current',now,true],['old',now-4000000,true]])await d.collection('rdHistory').doc(id).set({time,online,ppp:[{username:'private-subscriber'}]});
+ await db.collection('routerdeskUsers').doc('other').collection('devices').doc('foreign').set({name:'Hidden device'});
+ const r=await monitoringStatus({root,now});assert.equal(r.devices.length,1);const row=r.devices[0];assert.equal(row.state,'error');assert.equal(row.failures,1);assert.equal(row.history.successful,1);assert.equal(row.history.received,2);assert.equal(row.history.missing,58);assert.equal(row.history.expected,60);assert.ok(!JSON.stringify(r).includes('secret-router'));assert.ok(!JSON.stringify(r).includes('private-subscriber'));assert.ok(!JSON.stringify(r).includes('Hidden device'));
+});
+test('empty workspace reports disabled without creating records',async()=>{const {db,store}=memoryFirestore();const r=await monitoringStatus({root:db.collection('routerdeskUsers').doc('new')});assert.equal(r.collector.state,'disabled');assert.equal(r.devices.length,0);assert.equal(store.size,0)});

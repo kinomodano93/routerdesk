@@ -1,0 +1,103 @@
+:root{
+ --page:#f4f7fb;--surface:#ffffff;--surface-soft:#f3f6fa;
+ --border:#cbd6e1;--text:#152537;--text-secondary:#3f566d;--muted:#50677e;
+ --noc-accent:#0f766e;--noc-accent-bg:#d7f2ec;
+ --primary:#0f766e;--primary-hover:#115e59;
+ --chart-rx:#087e97;--chart-tx:#7c3aed;--chart-latency:#245cc1;
+ --neutral-bg:#e7edf4;--neutral-text:#475569;
+ --error-text:#a32231;--error-bg:#ffe9ed;--warning-text:#785100;--warning-bg:#fff1cb;
+ --success-text:#09634c;--success-bg:#ddf3e9;
+ --noc-mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+ --page:#0b1220;--surface:#152233;--surface-soft:#1b2c42;
+ --border:#2a3c51;--text:#e7f0fa;--text-secondary:#b4c6db;--muted:#a1b6ce;
+ --noc-accent:#5eead4;--noc-accent-bg:#153d3c;
+ --chart-rx:#22d3ee;--chart-tx:#c4a5ff;--chart-latency:#82b4ff;
+ --neutral-bg:#263549;--neutral-text:#c1cbd9;
+ --error-text:#ffabb4;--error-bg:#40232f;--warning-text:#ffd28a;--warning-bg:#3a301f;
+ --success-text:#83e2be;--success-bg:#193a32;
+}
+:root body{font-family:Inter,system-ui,sans-serif;font-size:14px}
+:root #app-sidebar{background:#0b1220;border-right:1px solid #2a3c51}
+:root #app-sidebar .brand{letter-spacing:-.035em}
+:root #app-sidebar .label{color:#9fb4cb;font:600 11px/1.4 var(--noc-mono);letter-spacing:.09em}
+:root #app-sidebar nav button{border-radius:4px;border-inline-start:2px solid transparent;font-size:13px}
+:root #app-sidebar nav button:hover{background:#162a3e;color:#e7f0fa}
+:root #app-sidebar nav button.active{border-inline-start-color:#5eead4;background:#153d3c;color:#a8f4e6}
+:root main>header{border-block-end:1px solid var(--border);box-shadow:none}
+:root main>header .crumb{color:var(--muted)}
+:root #header-clock{font-family:var(--noc-mono);font-variant-numeric:tabular-nums}
+:root .content{padding:20px clamp(14px,2.2vw,32px)}
+:root .titlebar{margin-bottom:16px;gap:12px;flex-wrap:wrap}
+:root .titlebar h1{font-size:clamp(21px,2.5vw,27px);letter-spacing:-.025em}
+:root .content .card,:root dialog.card{border:1px solid var(--border);border-radius:7px;box-shadow:none}
+:root .content .cardtop{gap:10px}
+:root .content h2,:root .content h3{letter-spacing:-.015em}
+:root .content p,:root .content .tool-note{line-height:1.55}
+:root .content .btn,:root .content select,:root .content input:not([type=checkbox]):not([type=radio]),:root .content textarea{border-radius:5px}
+:root .btn.primary{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:650}
+:root .content th{background:var(--surface-soft);color:var(--text-secondary);font-size:11px;letter-spacing:.045em}
+:root .content td{line-height:1.45;font-variant-numeric:tabular-nums}
+:root .content tr:hover td{background-color:var(--surface-soft)}
+:root .content .tool-table th,:root .content .tool-table td{padding-block:9px}
+:root .content .tool-table table{border-collapse:collapse}
+:root .content .tool-controls{margin-block:12px}
+:root .content .pill{border-radius:4px}
+:root .content .value,:root .overview-layout-toolbar [role=status]{font-variant-numeric:tabular-nums}
+:root .content .value{font-family:var(--noc-mono)}
+:root .network-map-node{border-radius:5px}
+:root .network-map-scene{background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:24px 24px}
+.noc-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.noc-strip[hidden]{display:none}
+.noc-stat{display:grid;gap:4px;min-width:0;text-align:left;padding:10px 12px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text)}
+.noc-stat:hover{border-color:var(--noc-accent)}
+.noc-stat span{font:600 11px/1.4 var(--noc-mono);color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}
+.noc-stat strong{font:650 18px/1.3 var(--noc-mono);font-variant-numeric:tabular-nums}
+.noc-stat[data-tone="good"] strong{color:var(--success-text)}
+.noc-stat[data-tone="warn"] strong{color:var(--warning-text)}
+.noc-stat[data-tone="bad"] strong{color:var(--error-text)}
+:root #network-traffic-card .chart svg,:root #network-traffic-card .yaxis{height:250px}
+:root #network-traffic-card.noc-expanded .chart svg,:root #network-traffic-card.noc-expanded .yaxis{height:clamp(320px,52vh,560px)}
+#network-traffic-card .traffic-chart-toolbar button{margin-inline-start:4px}
+@media(max-width:760px){
+ .noc-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root #network-traffic-card .chart svg,:root #network-traffic-card .yaxis{height:210px}
+ :root #network-traffic-card.noc-expanded .chart svg,:root #network-traffic-card.noc-expanded .yaxis{height:320px}
+ .noc-stat{min-height:50px}
+}
+@media(prefers-reduced-motion:reduce){#app-sidebar,.noc-stat{transition:none!important}}
+
+:root .btn.primary:enabled:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+:root .pppoe-row-actions{background:var(--surface);color:var(--text);border-color:var(--border)}
+:root .legend b{background:var(--chart-rx)}
+:root .legend b.blue{background:var(--chart-tx)}
+:root .status.stale,:root #monitoring-state{background:var(--neutral-bg);color:var(--neutral-text)}
+:root .green{color:var(--success-text)}
+:root .red{color:var(--error-text)}
+:root .availability-online{background:var(--success-text)}
+:root .availability-offline{background:var(--error-text)}
+:root .availability-maintenance{background:var(--warning-text)}
+:root .availability-unknown{background:#64748b}
+
+:root #monitoring-state:is([data-state="healthy"],[data-state="running"]){background:var(--success-bg);color:var(--success-text)}
+:root #monitoring-state:is([data-state="degraded"],[data-state="partial"]){background:var(--warning-bg);color:var(--warning-text)}
+:root #monitoring-state:is([data-state="error"],[data-state="failed"]){background:var(--error-bg);color:var(--error-text)}
+
+.traffic-readings{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:12px;font-variant-numeric:tabular-nums}
+.traffic-rx{color:var(--chart-rx)}
+.traffic-tx{color:var(--chart-tx)}
+#traffic-capacity{color:var(--muted)}
+.traffic-latency-strip{margin-top:4px;border-block-start:1px solid var(--border)}
+#network-traffic-card .traffic-latency-strip p{font-size:11px;color:var(--muted);margin:4px 0}
+:root #network-traffic-card .chart #traffic-latency-chart{display:block;width:100%;height:44px}
+
+#router-update-banner[hidden]{display:none}
+#router-update-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:14px;padding:10px 12px;border:1px solid var(--warning-text);border-inline-start-width:4px;border-radius:7px;background:var(--warning-bg);color:var(--warning-text);overflow:hidden}
+#router-update-banner p{flex:1 1 220px;min-width:0;margin:0;color:inherit;font-weight:600;overflow-wrap:anywhere}
+#router-update-banner .btn{min-height:38px}
+.router-update-symbol{font-size:20px;font-weight:700;line-height:1}
+@media(prefers-reduced-motion:no-preference){
+ #router-update-banner:not([hidden]) p{animation:router-update-slide 650ms ease-out}
+ @keyframes router-update-slide{from{transform:translateX(36px);opacity:0}to{transform:translateX(0);opacity:1}}
+}

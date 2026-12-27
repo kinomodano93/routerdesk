@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const context=vm.createContext({});
+vm.runInContext(fs.readFileSync(new URL('../public/monitoring-coverage.js',import.meta.url),'utf8'),context);
+const coverage=(rows)=>context.monitoringCoverage(rows,0,20000,5000,['rx','tx']);
+test('zero is a valid measurement, duplicate samples do not inflate coverage',()=>{const c=coverage([{time:100,rx:0,tx:0},{time:200,rx:2,tx:3}]);assert.equal(c.measured,1);assert.equal(c.percent,25);assert.equal(c.missing,3)});
+test('partial and retained samples remain separate from complete coverage',()=>{const c=coverage([{time:1,rx:1,tx:1,partial:true},{time:6000,rx:1,tx:1,retained:true},{time:11000,rx:null,tx:null},{time:16000,rx:0,tx:2}]);assert.equal(c.partial,1);assert.equal(c.retained,1);assert.equal(c.missing,1);assert.equal(c.measured,1);assert.equal(c.latest,16000)});
+test('invalid and out of period timestamps cannot create coverage',()=>{const c=coverage([{time:-1,rx:1,tx:1},{time:21000,rx:1,tx:1},{time:NaN,rx:1,tx:1}]);assert.equal(c.measured,0);assert.equal(c.latest,null)});
+test('complete readings take precedence over retry readings in same bucket',()=>{const c=coverage([{time:1,rx:0,tx:0},{time:2,rx:1,tx:1,retained:true}]);assert.equal(c.measured,1);assert.equal(c.retained,0);assert.equal(c.latest,1)});

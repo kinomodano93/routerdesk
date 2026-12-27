@@ -1,0 +1,86 @@
+{
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "routerdesk",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.test.mjs"
+      ],
+      "predeploy": [
+        "node \"$PROJECT_DIR/scripts/preflight.mjs\""
+      ]
+    }
+  ],
+  "hosting": {
+    "target": "routerdesk",
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "function": {
+          "functionId": "routerdeskApi",
+          "region": "asia-southeast1",
+          "pinTag": true
+        }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          }
+        ]
+      }
+    ],
+    "predeploy": [
+      "node \"$PROJECT_DIR/scripts/preflight.mjs\""
+    ],
+    "redirects": [
+      {
+        "source": "/billing{,/}",
+        "destination": "/",
+        "type": 302
+      },
+      {
+        "source": "/portal{,/}",
+        "destination": "/",
+        "type": 302
+      },
+      {
+        "source": "/billing.html",
+        "destination": "/",
+        "type": 302
+      }
+    ]
+  },
+  "firestore": [
+    {
+      "database": "routerdesk",
+      "rules": "firestore.rules",
+      "indexes": "firestore.indexes.json"
+    }
+  ]
+}

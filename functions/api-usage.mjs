@@ -1,0 +1,10 @@
+import {DASHBOARD_LIMITS} from './dashboard-rate-limits.mjs';
+export async function apiUsage({root,body,now=Date.now()}){
+ if(body.action!=='list'||Object.keys(body).some(k=>k!=='action'))throw Object.assign(Error('Use API usage list.'),{status:400});const minute=Math.floor(now/60000),query=c=>root.collection(c).where('window','>=',minute-14).orderBy('window','desc');
+ const [counters,usage,throttles]=await Promise.all([query('apiRateLimits').limit(2000).get(),query('apiUsage').limit(5000).get(),query('apiThrottles').limit(2000).get()]);const users=new Map();
+ const get=v=>{if(!users.has(v.actorHash))users.set(v.actorHash,{email:v.email||'Account not identified',role:v.role||'Unknown',buckets:{},reportedAccepted15m:0,throttles:[]});return users.get(v.actorHash)};
+ for(const doc of counters.docs){const v=doc.data(),u=get(v);if(v.window===minute&&DASHBOARD_LIMITS[v.category])u.buckets[v.category]={reserved:v.used,reportedAccepted:0,limit:DASHBOARD_LIMITS[v.category].count}}
+ for(const doc of usage.docs){const v=doc.data(),u=get(v);u.reportedAccepted15m+=Number(v.accepted)||0;if(v.window===minute){if(u.buckets[v.category])u.buckets[v.category].reportedAccepted+=v.accepted;if(u.buckets.all)u.buckets.all.reportedAccepted+=v.accepted}}
+ for(const doc of throttles.docs){const v=doc.data();get(v).throttles.push({time:v.time,category:v.category,limitedBucket:v.limitedBucket})}
+ return{status:200,data:{checkedAt:now,resetAt:(minute+1)*60000,rows:[...users.values()].sort((a,b)=>a.email.localeCompare(b.email)),limits:Object.fromEntries(Object.entries(DASHBOARD_LIMITS).map(([k,v])=>[k,v.count])),partial:counters.size===2000||usage.size===5000||throttles.size===2000,note:'Reported accepted requests are a lower bound: telemetry/read checkpoints are saved at most every 10 accepted requests and at reservation exhaustion. Reserved capacity includes unused server leases and is not actual usage. Throttle entries are observed events, not an exact rejected-request count. History covers the last 15 minutes.'}};
+}

@@ -1,0 +1,13 @@
+{
+  "name": "routerdesk-deployment",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "check": "node scripts/preflight.mjs",
+    "test": "node --test test/*.test.mjs",
+    "deploy": "node scripts/deploy.mjs"
+  }
+}
