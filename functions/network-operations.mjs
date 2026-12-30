@@ -1,3 +1,4 @@
+import {networkEventReplay,reviewFailover,summarizeNetworkIncidents,validateSubscriberGroups} from './network-event-review.mjs';
 import {open,router,summarizePing} from './routeros.mjs';
 
 const MINUTE=60000,HOUR=60*MINUTE,WEEK=168*HOUR;
@@ -115,6 +116,13 @@ export async function networkOperations({root,devices,uid,key,role,body,fetcher}
  const device=await devices.doc(deviceId).get();
  if(!device.exists)throw fail('Router not found.',404);
  const settings=device.data().networkOperations||null;
+ if(action==='replay')return {status:200,data:await networkEventReplay({root,device,body})};
+ if(action==='save-subscriber-groups'){
+  if(role!=='owner')throw fail('Only the owner can configure subscriber groups.',403);
+  const groups=validateSubscriberGroups(body.groups);
+  await device.ref.update({uplinkSubscriberGroups:groups});
+  return {status:200,data:{saved:true}};
+ }
  if(action==='save'){
   if(role!=='owner')throw fail('Only the owner can configure network operations.',403);
   const {enabled,gateway,primary,backup,capacity,threshold}=body;
@@ -143,13 +151,15 @@ export async function networkOperations({root,devices,uid,key,role,body,fetcher}
  }
  if(action!=='get')throw fail('Unsupported network operations action.');
  const end=Math.floor(Date.now()/HOUR)*HOUR,start=end-WEEK;
- const [samples,history,alerts,automation]=await Promise.all([
+ const [samples,history,alerts,automation,linkEvents]=await Promise.all([
   root.collection('networkOperationsSamples').where('deviceId','==',deviceId)
    .where('time','>=',start).orderBy('time','desc').limit(2040).get(),
   device.ref.collection('rdHourly').where('time','>=',start).where('time','<',end).orderBy('time','desc').limit(168)
    .select('time','interfaces','lossCount','lossSum').get(),
   root.collection('alerts').where('firstSeen','>=',start).orderBy('firstSeen','desc').limit(500).get(),
-  root.collection('settings').doc('automation').get()
+  root.collection('settings').doc('automation').get(),
+  device.ref.collection('rdEvents').where('time','>=',start).where('time','<',end).orderBy('time','desc')
+   .limit(2016).select('time','events','linkEvents').get()
  ]);
  const observations=samples.docs.map(d=>d.data()).filter(row=>row.revision===settings?.revision);
  const hours=history.docs.map(doc=>{
@@ -159,8 +169,12 @@ export async function networkOperations({root,devices,uid,key,role,body,fetcher}
  });
  const d=device.data();
  const outages=alerts.docs.map(doc=>doc.data()).filter(a=>a.firstSeen<end&&['connection','stale'].includes(a.type)&&
-   (a.deviceId===deviceId||a.endpoint===d.host+':'+d.port)).map(a=>({title:String(a.title||'Outage').slice(0,128),
+   (a.deviceId===deviceId||a.endpoint===d.host+':'+d.port)).map(a=>({type:a.type,title:String(a.title||'Outage').slice(0,128),
     start:a.firstSeen,end:a.status==='resolved'&&Number.isFinite(a.resolvedAt)&&a.resolvedAt<end?a.resolvedAt:null}));
- return {status:200,data:{settings,start,end,observations,hours,outages,limited:alerts.size===500,
+ const groups=d.uplinkSubscriberGroups||[];
+ const incidentReview=summarizeNetworkIncidents({events:linkEvents.docs.map(doc=>doc.data()),outages,groups});
+ return {status:200,data:{settings,start,end,observations,hours,outages,incidentReview,
+  failover:reviewFailover(observations).slice(0,100),subscriberGroups:role==='owner'?groups:groups.map(({name,port})=>({name,port})),
+  limited:alerts.size===500||linkEvents.size===2016,
   backgroundEnabled:automation.data()?.config?.monitorEnabled===true}};
 }
