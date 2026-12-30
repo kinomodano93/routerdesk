@@ -52,21 +52,44 @@ export async function operationsReadiness({root,devices,body,now=Date.now()}){
   }));
   return {status:200,data:{rows,limited:inventory.size===50}};
  }
+ if(body.action==='backup-fleet'){
+  const inventory=await devices.limit(31).select('name').get();
+  const rows=[];
+  for(let start=0;start<Math.min(inventory.size,30);start+=5){
+   const batch=await Promise.all(inventory.docs.slice(start,Math.min(start+5,30)).map(async doc=>{
+    const report=await operationsReadiness({root,devices,body:{action:'backup',deviceId:doc.id},now});
+    return {name:doc.data().name||doc.id,...report.data};
+   }));
+   rows.push(...batch);
+  }
+  return {status:200,data:{rows,limited:inventory.size>30}};
+ }
  if(!['backup','failover'].includes(body.action)||typeof body.deviceId!=='string'||! /^[\w-]{1,128}$/.test(body.deviceId))throw fail('Choose a router and report.');
  const device=await devices.doc(body.deviceId).get();
  if(!device.exists)throw fail('Router not found.',404);
  if(body.action==='backup'){
-  const [rows,settings]=await Promise.all([
+  const [rows,settings,transfers,drills]=await Promise.all([
    root.collection('backups').where('deviceId','==',device.id).orderBy('createdAt','desc').limit(100)
-    .select('driveFileId','driveUploadedAt','verification').get(),
-   root.collection('settings').doc('automation').get()
+    .select('filename','createdAt','driveFileId','driveUploadedAt','verification').get(),
+   root.collection('settings').doc('automation').get(),
+   root.collection('routerFileTransfers').where('deviceId','==',device.id).limit(100).get(),
+   device.ref.collection('restoreDrills').orderBy('testedAt','desc').limit(1).get()
   ]);
   const copies=rows.docs.map(d=>d.data()).filter(d=>d.driveFileId).sort((a,b)=>(b.driveUploadedAt||0)-(a.driveUploadedAt||0));
   const copy=copies[0],verified=copy?.verification?.drive?.status==='verified'&&Number.isFinite(copy.verification.checkedAt)&&copy.verification.checkedAt>=copy.driveUploadedAt;
   const age=(settings.data()?.config?.backups?.intervalHours||24)*3600000;
   const status=!copy?'No Drive copy found':!verified?'Verification needed':!fresh(copy.verification.checkedAt,now,age)||
    !fresh(copy.driveUploadedAt,now,age)?'Recheck needed':'Recent copy verified';
-  return {status:200,data:{status,uploadedAt:copy?.driveUploadedAt||null,verifiedAt:verified?copy.verification.checkedAt:null,limited:rows.size===100}};
+  const raw=transfers.docs.map(doc=>doc.data()).filter(row=>row.status==='copied'&&Number.isFinite(row.copiedAt));
+  const binary=raw.filter(row=>row.format==='backup'||/\.backup$/i.test(row.name||'')).sort((a,b)=>b.copiedAt-a.copiedAt)[0];
+  const directExport=raw.filter(row=>row.format==='rsc'||/\.rsc$/i.test(row.name||'')).sort((a,b)=>b.copiedAt-a.copiedAt)[0];
+  const latestDrill=drills.docs[0]?.data();
+  const metadata=row=>row?{filename:row.name,uploadedAt:row.copiedAt,ageDays:Math.max(0,(now-row.copiedAt)/DAY)}:null;
+  return {status:200,data:{status,uploadedAt:copy?.driveUploadedAt||null,verifiedAt:verified?copy.verification.checkedAt:null,
+   exportName:copy?.filename||null,exportAgeDays:Number.isFinite(copy?.createdAt)?Math.max(0,(now-copy.createdAt)/DAY):null,
+   binary:metadata(binary),directExport:metadata(directExport),
+   latestDrill:latestDrill?{time:latestDrill.testedAt,outcome:latestDrill.outcome,backupName:latestDrill.backupName}:null,
+   limited:rows.size===100||transfers.size===100}};
  }
  const {start,end}=body;
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end<=start||end>now||end-start>DAY)throw fail('Choose a completed test window of up to 24 hours.');

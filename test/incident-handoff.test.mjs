@@ -19,6 +19,11 @@ test('incident handoffs are scoped, attributed and independent of outage status'
  await call('handoff-note','operator',{note:'Checking WAN3',requestId:'one'});
  await call('handoff-note','operator',{note:'Checking WAN3',requestId:'one'});
  assert.equal((await call('handoff-get','viewer')).data.notes.length,1);
+ const checklist={completed:['check-uplink'],nextAction:'Verify recovery',previousTime:null};
+ await assert.rejects(call('save-checklist','viewer',checklist),{status:403});
+ const updated=await call('save-checklist','operator',checklist);
+ assert.equal(updated.data.checklist.nextAction,'Verify recovery');
+ await assert.rejects(call('save-checklist','operator',checklist),{status:409});
  await alert.set({status:'resolved'},{merge:true});
  await assert.rejects(call('investigate','operator'),{status:409});
  assert.equal((await call('handoff-get','viewer')).data.open,false);

@@ -135,3 +135,11 @@
 .palette-swatch::before,.palette-swatch::after{content:"";width:13px;height:13px;border:1px solid var(--surface);border-radius:50%;background:var(--primary)}
 .palette-swatch::after{margin-inline-start:-4px;background:var(--nav-highlight)}
 .palette-choice[data-palette="slate-teal"]{--primary:#0f766e;--nav-highlight:#5eead4;--noc-accent:#0f766e}
+
+@media(max-width:360px){
+ :root main>header{gap:6px;padding-inline:8px}
+ :root main>header .crumb{min-width:0;flex:1 1 0}
+ :root main>header .headright{gap:4px;min-width:0}
+ :root main>header .headright>span:last-child{display:none}
+ :root main>header .header-clock strong{min-width:0}
+}

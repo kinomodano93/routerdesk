@@ -22,3 +22,18 @@ test('scheduled retention leaves manual backups untouched',async t=>{t.mock.time
 test('daily cleanup deletes only expired monitoring records',async()=>{const {root,db}=setup();await root.collection('devices').doc('r').collection('rdHistory').doc('old').set({expiresAt:100});await root.collection('devices').doc('r').collection('rdHistory').doc('new').set({expiresAt:10000});await root.collection('backups').doc('manual').set({expiresAt:1});await cleanupHistory(db,1000);assert.equal((await root.collection('devices').doc('r').collection('rdHistory').get()).size,1);assert.equal((await root.collection('backups').doc('manual').get()).exists,true)});
 test('scheduled worker skips disabled Firebase owners and duplicate schedule events',async()=>{const {root,db}=setup();await root.set({ownerEmail,automationEnabled:true});let checked=0;await runAllOwners({db,key,ownerEmail,eventId:'minute1',isAuthorizedOwner:async()=>{checked++;return false}});await runAllOwners({db,key,ownerEmail,eventId:'minute1',isAuthorizedOwner:async()=>{checked++;return false}});assert.equal(checked,1);assert.equal((await db.collection('routerdeskJobs').doc('collector').get()).data().runningUntil,0)});
 test('history and subscriber queries remain scoped to the selected owned device',async()=>{const {root,db}=setup();await root.collection('devices').doc('r1').set(deviceData);await root.collection('devices').doc('r2').set({...deviceData,port:8080});const now=Date.now(),time=Math.floor(now/3600000)*3600000;for(const[id,rx]of[['r1',10],['r2',99]])await root.collection('devices').doc(id).collection('rdHourly').doc('hour').set({time,count:1,onlineCount:1,pingCount:1,pingSum:5,lossCount:1,lossSum:0,interfaces:[{name:'wan',rxSum:rx,txSum:1,count:1,rxPeak:rx,txPeak:1}],ppp:[{username:'alice',callerId:'A',rxSum:2,txSum:8,count:1}]});const devices=root.collection('devices'),result=await automationService({db,root,devices,uid,key,ownerEmail,body:{action:'history',deviceId:'r1',interfaces:['wan'],range:'day'}});assert.equal(result.data.current[0].rx,10);const other=db.collection('routerdeskUsers').doc('other');const denied=await automationService({db,root:other,devices:other.collection('devices'),uid:'other',key,ownerEmail,body:{action:'history',deviceId:'r1',interfaces:['wan']}});assert.equal(denied.status,404)});
+
+test('network digest queues once for a Philippine daily slot and reports saved outages',async()=>{
+ const {queueNetworkDigest}=await import('../functions/network-digest.mjs');
+ const {memoryFirestore}=await import('./memory-firestore.mjs');
+ const {db}=memoryFirestore(),root=db.collection('routerdeskUsers').doc('owner');
+ const now=Date.parse('2026-12-28T08:03:00+08:00');
+ const config={digest:'daily',notifications:{telegram:true}};
+ await root.collection('alerts').doc('a').set({firstSeen:now-3600000,type:'connection',deviceName:'Router A'});
+ await root.collection('alerts').doc('b').set({firstSeen:now-1800000,type:'connection',deviceName:'Router A'});
+ await queueNetworkDigest({root,config,devices:[],now});
+ await queueNetworkDigest({root,config,devices:[],now:now+60000});
+ const rows=await root.collection('notificationOutbox').get();
+ assert.equal(rows.size,1);
+ assert.match(rows.docs[0].data().event.message,/Recurring outages: Router A \(2\)/);
+});

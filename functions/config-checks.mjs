@@ -8,7 +8,7 @@ export function publicCheckState(s={}){return Object.fromEntries(['status','last
 export async function configurationCheckSettings({root,devices,body,uid,key,fetcher}){
  if(body.action==='configure-checks'){
   const policy=configurationCheckPolicy(body.policy),ref=root.collection('settings').doc('automation');
-  await root.firestore.runTransaction(async tx=>{const doc=await tx.get(ref),config=publicAutomation(doc.data()||{}).config;config.configurationChecks=policy;tx.set(ref,{config},{merge:true});tx.set(root,{automationEnabled:config.monitorEnabled||config.backups.enabled||config.notifications.configChanges||policy.enabled},{merge:true})});
+  await root.firestore.runTransaction(async tx=>{const doc=await tx.get(ref),config=publicAutomation(doc.data()||{}).config;config.configurationChecks=policy;tx.set(ref,{config},{merge:true});tx.set(root,{automationEnabled:config.monitorEnabled||config.backups.enabled||config.notifications.configChanges||policy.enabled||['daily','weekly'].includes(config.digest)},{merge:true})});
   return{status:200,data:{policy}};
  }
  if(!ID.test(body.deviceId||''))throw fail('Select a device.');const device=await devices.doc(body.deviceId).get();if(!device.exists)throw fail('Device not found.',404);

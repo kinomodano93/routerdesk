@@ -9,6 +9,25 @@
   const hour=3600000;
   let report=null,busy=false;
   const selection=()=>JSON.stringify([firebaseUser?.uid,workspaceId,$('history-device').value,$('history-interface').value]);
+  function forecast(capacity,threshold){
+    if(!(capacity>0&&threshold>=1&&threshold<=100))return 'Enter link capacity and a busy threshold to calculate a forecast.';
+    const days=[];
+    for(let day=0;day<7;day++){
+      const end=report.end-(6-day)*24*hour;
+      const points=report.points.filter(p=>p.time>=end-24*hour&&p.time<end&&Number.isFinite(p.rx)&&Number.isFinite(p.tx));
+      if(points.length>=12)days.push({day,util:Math.max(...points.map(p=>Math.max(p.rx,p.tx)))/capacity*100});
+    }
+    const coverage=days.length+'/7 days with at least 12 saved hours.';
+    if(days.length<5)return 'Insufficient history. '+coverage;
+    const mean=key=>days.reduce((total,row)=>total+row[key],0)/days.length;
+    const x=mean('day'),y=mean('util');
+    const slope=days.reduce((sum,row)=>sum+(row.day-x)*(row.util-y),0)/days.reduce((sum,row)=>sum+(row.day-x)**2,0);
+    const current=y+slope*(6-x),delay=(threshold-current)/slope;
+    const detail=' '+coverage+' Trend: '+slope.toFixed(2)+' percentage points per day.';
+    if(days.at(-1).util>=threshold)return 'The latest qualifying day already reached the threshold.'+detail;
+    if(slope<=0||delay>30)return 'No threshold crossing projected in the next 30 days.'+detail;
+    return 'The trend reaches '+threshold+'% '+(delay<=0?'around now':'in about '+Math.ceil(delay)+' day(s)')+'.'+detail;
+  }
   function draw(){
     if(!report)return;
     const capacity=form.elements.speed.valueAsNumber;
@@ -41,6 +60,10 @@
     });
     results.insertAdjacentHTML('beforeend','<h3>Daily peaks over the past week</h3>'+
       toolsTable(['24-hour period ending','Peak RX','Peak TX'],daily));
+    const estimate=document.createElement('p');
+    estimate.textContent=forecast(capacity,threshold)+' Estimate uses the busiest recorded hourly average in each 24-hour period.';
+    results.insertAdjacentHTML('beforeend','<h3>Uplink capacity forecast</h3>');
+    results.append(estimate);
     status.textContent=report.label+' · Through '+formatWorkspaceDateTime(report.end)+
       '. Coverage counts hours with recorded peaks. P95 and threshold counts use hourly averages.';
   }
